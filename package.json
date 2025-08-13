@@ -1,0 +1,15 @@
+{
+  "name": "math-annotator",
+  "version": "0.1.0",
+  "description": "Electron app to browse numbered JPG pages (PDF pages) with previous/next navigation.",
+  "main": "main.js",
+  "license": "MIT",
+  "type": "commonjs",
+  "scripts": {
+    "start": "electron .",
+    "start:debug": "ELECTRON_ENABLE_LOGGING=true ELECTRON_ENABLE_STACK_DUMPING=true electron ."
+  },
+  "devDependencies": {
+    "electron": "^28.3.3"
+  }
+}

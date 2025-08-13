@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF 页 JPG 浏览器</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="toolbar">
+    <button id="openBtn">打开文件夹… (⌘O)</button>
+    <div class="hint">左右两列独立翻页（点击某一列后，键盘←/→或↑/↓控制该列）</div>
+  </header>
+
+  <main class="split">
+    <section id="paneA" class="pane" tabindex="0">
+      <div class="pane-toolbar">
+        <button id="prevBtnA" disabled>上一页</button>
+        <span id="pageIndicatorA">— / —</span>
+        <button id="nextBtnA" disabled>下一页</button>
+      </div>
+      <div class="pane-content">
+        <div id="placeholderA" class="placeholder">请选择包含 1.jpg, 2.jpg … 的文件夹</div>
+        <div id="imageContainerA" class="image-container">
+          <img id="pageImageA" alt="左侧当前页" />
+          <canvas id="canvasA" class="annotation-canvas"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section id="paneB" class="pane" tabindex="0">
+      <div class="pane-toolbar">
+        <button id="prevBtnB" disabled>上一页</button>
+        <span id="pageIndicatorB">— / —</span>
+        <button id="nextBtnB" disabled>下一页</button>
+      </div>
+      <div class="pane-content">
+        <div id="placeholderB" class="placeholder">请选择包含 1.jpg, 2.jpg … 的文件夹</div>
+        <div id="imageContainerB" class="image-container">
+          <img id="pageImageB" alt="右侧当前页" />
+          <canvas id="canvasB" class="annotation-canvas"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section id="paneC" class="pane annotation-pane" tabindex="0">
+      <div class="pane-toolbar">
+        <span>标注列表</span>
+        <button id="confirmBtn" disabled>确认保存 (⌘S)</button>
+      </div>
+      <div class="pane-content">
+        <div id="annotationList" class="annotation-list">
+          <div class="placeholder">暂无标注</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="renderer.js"></script>
+</body>
+</html> 
