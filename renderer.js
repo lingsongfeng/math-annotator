@@ -46,71 +46,15 @@
   let currentCanvas = null;
   let currentCtx = null;
 
-  /**
-   * Convert canvas coordinates to image pixel coordinates
-   * @param {number} canvasX - X coordinate on canvas
-   * @param {number} canvasY - Y coordinate on canvas
-   * @param {HTMLCanvasElement} canvas - The canvas element
-   * @param {HTMLImageElement} img - The image element
-   * @returns {{x: number, y: number}} Image pixel coordinates
-   */
-  function canvasToImageCoords(canvasX, canvasY, canvas, img) {
-    if (!img.complete || !canvas.width) return { x: 0, y: 0 };
-    
-    const imgRect = img.getBoundingClientRect();
-    const containerRect = img.parentElement.getBoundingClientRect();
-    
-    // Calculate image position within container
-    const imgTop = imgRect.top - containerRect.top;
-    const imgLeft = imgRect.left - containerRect.left;
-    
-    // Convert canvas coordinates to image coordinates
-    const imageX = (canvasX - imgLeft) * (img.naturalWidth / imgRect.width);
-    const imageY = (canvasY - imgTop) * (img.naturalHeight / imgRect.height);
-    
-    console.log('Canvas to Image conversion:', {
-      canvasCoords: { x: canvasX, y: canvasY },
-      imgRect: { width: imgRect.width, height: imgRect.height },
-      imgNatural: { width: img.naturalWidth, height: img.naturalHeight },
-      imgOffset: { top: imgTop, left: imgLeft },
-      imageCoords: { x: imageX, y: imageY }
-    });
-    
-    return { x: imageX, y: imageY };
-  }
+  const MODE_SELECT_TEXT = 1;
+  const MODE_SELECT_IMAGE = 2;
+  const MODE_DEFAULT = MODE_SELECT_TEXT;
+  let currentSelectMode = MODE_DEFAULT;
 
-  /**
-   * Convert image pixel coordinates to canvas coordinates
-   * @param {number} imageX - X coordinate in image pixels
-   * @param {number} imageY - Y coordinate in image pixels
-   * @param {HTMLCanvasElement} canvas - The canvas element
-   * @param {HTMLImageElement} img - The image element
-   * @returns {{x: number, y: number}} Canvas coordinates
-   */
-  function imageToCanvasCoords(imageX, imageY, canvas, img) {
-    if (!img.complete || !canvas.width) return { x: 0, y: 0 };
-    
-    const imgRect = img.getBoundingClientRect();
-    const containerRect = img.parentElement.getBoundingClientRect();
-    
-    // Calculate image position within container
-    const imgTop = imgRect.top - containerRect.top;
-    const imgLeft = imgRect.left - containerRect.left;
-    
-    // Convert image coordinates to canvas coordinates
-    const canvasX = (imageX * imgRect.width / img.naturalWidth) + imgLeft;
-    const canvasY = (imageY * imgRect.height / img.naturalHeight) + imgTop;
-    
-    console.log('Image to Canvas conversion:', {
-      imageCoords: { x: imageX, y: imageY },
-      imgRect: { width: imgRect.width, height: imgRect.height },
-      imgNatural: { width: img.naturalWidth, height: img.naturalHeight },
-      imgOffset: { top: imgTop, left: imgLeft },
-      canvasCoords: { x: canvasX, y: canvasY }
-    });
-    
-    return { x: canvasX, y: canvasY };
-  }
+  const QUESTION_TEXT_COLOR = 'rgba(0, 204, 255, 0.33)';
+  const QUESTION_IMAGE_COLOR = 'rgba(0, 255, 119, 0.33)';
+  const ANSWER_TEXT_COLOR = 'rgba(0, 204, 255, 0.5)';
+  const ANSWER_IMAGE_COLOR = 'rgba(0, 170, 0, 0.5)';
 
   function setActivePane(paneId) {
     activePane = paneId;
@@ -218,25 +162,32 @@
     const pageAnnotations = paneAnnotations.filter(a => a.pageIndex === currentPageIndex);
     
     pageAnnotations.forEach(annotation => {
-      // Convert image pixel coordinates to canvas coordinates for drawing
-      const canvasCoords = imageToCanvasCoords(annotation.x, annotation.y, canvas, img);
-      const endCanvasCoords = imageToCanvasCoords(
-        annotation.x + annotation.width, 
-        annotation.y + annotation.height, 
-        canvas, 
-        img
-      );
       
-      const x = canvasCoords.x;
-      const y = canvasCoords.y;
-      const width = endCanvasCoords.x - canvasCoords.x;
-      const height = endCanvasCoords.y - canvasCoords.y;
+      const x = canvas.width * annotation.normalizedX;
+      const y = canvas.height * annotation.normalizedY;
+      const width = canvas.width * annotation.normalizedWidth;
+      const height = canvas.height * annotation.normalizedHeight;
+
       
       ctx.strokeStyle = '#3b82f6';
       ctx.lineWidth = 2;
       ctx.strokeRect(x, y, width, height);
       
-      ctx.fillStyle = 'rgba(59, 130, 246, 0.1)';
+      // pane-a annotates questions, pane-b annotates answers
+      if (annotation.pane === 'A') {
+        if (annotation.type === 'text') {
+          ctx.fillStyle = QUESTION_TEXT_COLOR;
+        } else {
+          ctx.fillStyle = QUESTION_IMAGE_COLOR;
+        }
+      } else {
+        if (annotation.type === 'text') {
+          ctx.fillStyle = ANSWER_TEXT_COLOR;
+        } else {
+        ctx.fillStyle = ANSWER_IMAGE_COLOR;
+        }
+      }
+
       ctx.fillRect(x, y, width, height);
     });
   }
@@ -255,7 +206,7 @@
       return `
         <div class="annotation-item">
           <div class="page-info">${annotation.pane === 'A' ? '左列' : '右列'} - ${pageName}</div>
-          <div class="coords">图片坐标: x: ${annotation.x.toFixed(1)}, y: ${annotation.y.toFixed(1)}, w: ${annotation.width.toFixed(1)}, h: ${annotation.height.toFixed(1)}</div>
+          <div class="coords">图片坐标 (normalized): x: ${annotation.normalizedX.toFixed(3)}, y: ${annotation.normalizedY.toFixed(3)}, w: ${annotation.normalizedWidth.toFixed(3)}, h: ${annotation.normalizedHeight.toFixed(3)}</div>
           <div class="actions">
             <button onclick="window.deleteAnnotation('${annotation.id}')">删除</button>
           </div>
@@ -307,6 +258,14 @@
   }
 
   function startDrawing(e, canvas, paneId) {
+
+    if (e.shiftKey) {
+      console.log('Shift key pressed');
+      currentSelectMode = MODE_SELECT_IMAGE;
+    } else {
+      currentSelectMode = MODE_SELECT_TEXT;
+    }
+
     if (!imageUrls.length) return;
     
     isDrawing = true;
@@ -319,7 +278,7 @@
     
     console.log(`Drawing started at: (${startX}, ${startY}) on canvas ${canvas.id}`);
     
-    currentCtx.strokeStyle = '#3b82f6';
+    currentCtx.strokeStyle = '#ff0000';
     currentCtx.lineWidth = 2;
     currentCtx.setLineDash([5, 5]);
   }
@@ -355,29 +314,36 @@
     const width = Math.abs(endX - startX);
     const height = Math.abs(endY - startY);
     
+    const normalizedX = x / currentCanvas.width;
+    const normalizedY = y / currentCanvas.height;
+    const normalizedWidth = width / currentCanvas.width;
+    const normalizedHeight = height / currentCanvas.height;
+    console.log("normalized xy:", {normalizedX, normalizedY});
+    console.log("normalized wh:", {normalizedWidth, normalizedHeight});
+    
     if (width > 10 && height > 10) {
       const paneId = currentCanvas === canvasA ? 'A' : 'B';
       const pageIndex = paneId === 'A' ? currentIndexA : currentIndexB;
       const img = paneId === 'A' ? pageImageA : pageImageB;
       
-      // Convert canvas coordinates to image pixel coordinates for storage
-      const startImageCoords = canvasToImageCoords(x, y, currentCanvas, img);
-      const endImageCoords = canvasToImageCoords(x + width, y + height, currentCanvas, img);
-      
       const annotation = {
         id: `annotation-${++annotationCounter}`,
         pane: paneId,
         pageIndex: pageIndex,
-        x: startImageCoords.x,
-        y: startImageCoords.y,
-        width: endImageCoords.x - startImageCoords.x,
-        height: endImageCoords.y - startImageCoords.y
+        normalizedX: normalizedX,
+        normalizedY: normalizedY,
+        normalizedWidth: normalizedWidth,
+        normalizedHeight: normalizedHeight,
+        type: currentSelectMode === MODE_SELECT_TEXT ? 'text' : 'image'
       };
       
       annotations.push(annotation);
       updateAnnotationList();
       updateConfirmButton();
       redrawAnnotations(paneId);
+
+      // Reset the select mode
+      currentSelectMode = MODE_DEFAULT;
     }
     
     isDrawing = false;
