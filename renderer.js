@@ -49,7 +49,6 @@
   const MODE_SELECT_TEXT = 1;
   const MODE_SELECT_IMAGE = 2;
   const MODE_DEFAULT = MODE_SELECT_TEXT;
-  let currentSelectMode = MODE_DEFAULT;
 
   const QUESTION_TEXT_COLOR = 'rgba(0, 204, 255, 0.33)';
   const QUESTION_IMAGE_COLOR = 'rgba(0, 255, 119, 0.33)';
@@ -259,13 +258,6 @@
 
   function startDrawing(e, canvas, paneId) {
 
-    if (e.shiftKey) {
-      console.log('Shift key pressed');
-      currentSelectMode = MODE_SELECT_IMAGE;
-    } else {
-      currentSelectMode = MODE_SELECT_TEXT;
-    }
-
     if (!imageUrls.length) return;
     
     isDrawing = true;
@@ -305,6 +297,12 @@
   function endDrawing(e) {
     if (!isDrawing || !currentCanvas) return;
     
+    let currentSelectMode = MODE_SELECT_TEXT
+    if (e.shiftKey) {
+      console.log('Shift key pressed');
+      currentSelectMode = MODE_SELECT_IMAGE;
+    }
+
     const rect = currentCanvas.getBoundingClientRect();
     const endX = e.clientX - rect.left;
     const endY = e.clientY - rect.top;
@@ -341,9 +339,6 @@
       updateAnnotationList();
       updateConfirmButton();
       redrawAnnotations(paneId);
-
-      // Reset the select mode
-      currentSelectMode = MODE_DEFAULT;
     }
     
     isDrawing = false;
